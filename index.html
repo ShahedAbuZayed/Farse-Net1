@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Farse Net</title>
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Arial,sans-serif;
+      background:linear-gradient(135deg,#0f4c81,#1f7ae0);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .card{
+      width:100%;
+      max-width:560px;
+      background:#fff;
+      border-radius:22px;
+      padding:42px;
+      box-shadow:0 18px 40px rgba(0,0,0,.18);
+    }
+    .brand{
+      text-align:center;
+      margin-bottom:22px;
+    }
+    .brand h1{
+      margin:0;
+      color:#0f4c81;
+      font-size:42px;
+    }
+    .brand p{
+      margin:6px 0 0;
+      color:#666;
+      font-size:14px;
+    }
+    .tabs{
+      display:flex;
+      gap:8px;
+      margin-bottom:18px;
+    }
+    .tabs button{
+      flex:1;
+      padding:11px;
+      border:none;
+      border-radius:12px;
+      cursor:pointer;
+      font-weight:bold;
+      background:#eef5ff;
+      color:#0f4c81;
+    }
+    .tabs button.active{
+      background:#0f4c81;
+      color:#fff;
+    }
+    .section{display:none}
+    .section.active{display:block}
+    label{
+      display:block;
+      margin:12px 0 6px;
+      color:#333;
+      font-size:14px;
+    }
+    input,select,button.main{
+      width:100%;
+      padding:12px;
+      border-radius:12px;
+      border:1px solid #d9d9d9;
+      font-size:15px;
+    }
+    .total{
+      margin-top:14px;
+      background:#f5f9ff;
+      padding:12px;
+      border-radius:12px;
+      color:#0f4c81;
+      font-weight:bold;
+    }
+    button.main{
+      margin-top:16px;
+      background:#0f4c81;
+      color:#fff;
+      border:none;
+      cursor:pointer;
+      font-weight:bold;
+    }
+    .cards-box{
+      margin-top:16px;
+      background:#f7f7f7;
+      padding:12px;
+      border-radius:12px;
+      display:none;
+    }
+    .single-card{
+      background:#fff;
+      padding:10px;
+      border-radius:10px;
+      margin-top:8px;
+      border:1px solid #ececec;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <h1>Farse Net</h1>
+      <p>شراء كروت الإنترنت وتسجيل الدخول</p>
+    </div>
+
+    <div class="tabs">
+      <button class="active" onclick="showTab('buy', this)">شراء الكروت</button>
+      <button onclick="showTab('login', this)">تسجيل الدخول</button>
+    </div>
+
+    <div id="buy" class="section active">
+      <label>عدد الكروت</label>
+      <input type="number" id="qty" min="1" value="1" />
+
+      <div class="total">إجمالي الحساب: <span id="total">3</span> شيكل</div>
+
+      <label>طريقة الدفع</label>
+      <select>
+        <option>Jawwal Pay</option>
+        <option>PalPay</option>
+        <option>بنك</option>
+      </select>
+
+      <button class="main" onclick="payNow()">تأكيد الدفع</button>
+
+      <div id="cardsBox" class="cards-box">
+        <strong>تم الدفع بنجاح - الكروت الجاهزة</strong>
+        <div id="cardsList"></div>
+      </div>
+    </div>
+
+    <div id="login" class="section">
+      <div id="loginForm">
+      <label>اسم المستخدم</label>
+      <input type="text" id="loginUsername" placeholder="أدخل اسم المستخدم" />
+
+      <label>كلمة المرور</label>
+      <input type="password" id="loginPassword" placeholder="أدخل كلمة مرور الكرت" />
+
+      <button class="main" onclick="loginNow()">دخول</button>
+      <div id="loginMessage" style="margin-top:12px;font-size:14px;"></div>
+      </div>
+      <div id="cardInfo" class="cards-box" style="display:none;"></div>
+    </div>
+  </div>
+
+  <script>
+    const price = 3;
+    const soldCards = [];
+    let countdownInterval = null;
+
+    const qty = document.getElementById('qty');
+    const total = document.getElementById('total');
+
+    const readyCards = Array.from({ length: 100 }, (_, i) => ({
+      username: `FN${String(i + 1001)}`,
+      password: String(1000 + Math.floor(Math.random() * 9000)),
+      duration: '24 ساعة',
+      speed: '3 Mbps',
+      price: '3 شيكل'
+    }));
+
+    qty.addEventListener('input', () => {
+      total.textContent = (parseInt(qty.value) || 1) * price;
+    });
+
+    function showTab(id, btn){
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function payNow(){
+      const count = parseInt(qty.value) || 1;
+      const cardsBox = document.getElementById('cardsBox');
+      const cardsList = document.getElementById('cardsList');
+      const payButton = document.querySelector('#buy .main');
+
+      if(count > readyCards.length){
+        alert('عدد الكروت غير متوفر');
+        return;
+      }
+
+      payButton.disabled = true;
+      payButton.textContent = 'جاري الاتصال ببوابة الدفع...';
+
+      const orderPayload = {
+        merchant_id: 'FARSE-MERCHANT-001',
+        order_id: 'ORD-' + Date.now(),
+        amount: count * price,
+        currency: 'ILS',
+        payment_method: 'wallet'
+      };
+
+      try {
+        const paymentResponse = await fakePaymentAPI(orderPayload);
+
+        if(paymentResponse.status !== 'paid') {
+          alert('فشل الدفع');
+          payButton.disabled = false;
+          payButton.textContent = 'تأكيد الدفع';
+          return;
+        }
+
+        cardsList.innerHTML = '';
+
+        for(let i=0;i<count;i++){
+          const card = readyCards.shift();
+          card.remainingSeconds = 24 * 60 * 60;
+          soldCards.push(card);
+          cardsList.innerHTML += `
+            <div class="single-card">
+              اسم المستخدم: ${card.username}<br>
+              كلمة المرور: ${card.password}
+            </div>
+          `;
+        }
+
+        cardsBox.style.display = 'block';
+      } catch(err) {
+        alert('تعذر الاتصال ببوابة الدفع');
+      }
+
+      payButton.disabled = false;
+      payButton.textContent = 'تأكيد الدفع';
+    }
+
+    function fakePaymentAPI(payload){
+      console.log('Sending payment request:', payload);
+
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            status: 'paid',
+            transaction_id: 'TXN-' + Math.floor(Math.random() * 1000000),
+            paid_amount: payload.amount
+          });
+        }, 1600);
+      });
+    }
+
+    function loginNow(){
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const loginMessage = document.getElementById('loginMessage');
+      const cardInfo = document.getElementById('cardInfo');
+
+      const found = soldCards.find(card => card.username === username && card.password === password);
+
+      if(found){
+        document.getElementById('loginForm').style.display = 'none';
+        loginMessage.textContent = 'تم تسجيل الدخول بنجاح';
+        loginMessage.style.color = 'green';
+
+        cardInfo.innerHTML = `
+          <div style="font-size:22px;line-height:2.2;">
+            <div style="font-weight:bold;color:#0f4c81;font-size:28px;margin-bottom:12px;">تم تسجيل الدخول بنجاح</div>
+            <div style="font-weight:bold;color:#1f7ae0;font-size:24px;margin-bottom:14px;">تفاصيل البطاقة</div>
+            <div>اسم المستخدم: <strong>${found.username}</strong></div>
+            <div>وقت تسجيل الدخول: <strong>${new Date().toLocaleTimeString('ar-EG')}</strong></div>
+            <div>الوقت المتبقي: <strong id="remainingTime"></strong></div>
+            <div>سرعة النت: <strong>${found.speed}</strong></div>
+            <div>نوع البطاقة: <strong>${found.duration} مقابل ${found.price}</strong></div>
+          </div>
+        `;
+
+        cardInfo.style.display = 'block';
+
+        if(countdownInterval) clearInterval(countdownInterval);
+
+        function updateRemaining(){
+          const remaining = document.getElementById('remainingTime');
+          if(!remaining) return;
+
+          const hrs = Math.floor(found.remainingSeconds / 3600);
+          const mins = Math.floor((found.remainingSeconds % 3600) / 60);
+          const secs = found.remainingSeconds % 60;
+
+          remaining.textContent = `${hrs}س ${mins}د ${secs}ث`;
+
+          if(found.remainingSeconds > 0){
+            found.remainingSeconds--;
+          } else {
+        document.getElementById('loginForm').style.display = 'block';
+            clearInterval(countdownInterval);
+            remaining.textContent = 'انتهت البطاقة';
+          }
+        }
+
+        updateRemaining();
+        countdownInterval = setInterval(updateRemaining, 1000);
+
+      } else {
+        loginMessage.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة';
+        loginMessage.style.color = 'red';
+        cardInfo.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>
